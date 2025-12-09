@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Registro de Actividades - Colegio Jaime Sabines</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="imagenes/Escudo.png" type="image/x-icon">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header Principal -->
+  <header class="main-header">
+    <div class="header-container">
+      <div class="logo-section">
+        <div class="logo-container">
+          <img src="imagenes/Escudo.png" alt="Escudo Colegio" class="escudo">
+          <img src="imagenes/Logo.png" alt="Logo Colegio" class="escudo">
+        </div>
+        <div class="logo-text">
+          <h1>Colegio Jaime Sabines</h1>
+          <p>Panel de Administración</p>
+        </div>
+      </div>
+      
+      <nav class="main-nav">
+        <ul>
+          <li><a href="citas.html">📞 Citas con Dirección</a></li>
+          <li><a href="registro_actividades.html" class="active">📝 Registrar Actividades</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div class="card">
+      <div class="card-header">
+        <h2>📝 Registrar Nueva Actividad</h2>
+        <p>Registra actividades escolares para preescolar y primaria</p>
+      </div>
+
+      <form id="formActividad">
+        <div class="form-group">
+          <label for="titulo">Título de la Actividad</label>
+          <input type="text" id="titulo" name="titulo" class="form-control" required placeholder="Ej: Festival de Primavera">
+        </div>
+
+        <div class="form-group">
+          <label for="descripcion">Descripción</label>
+          <textarea id="descripcion" name="descripcion" class="form-control" rows="4" required placeholder="Describe los detalles de la actividad..."></textarea>
+        </div>
+
+        <div class="filters">
+          <div class="filter-group">
+            <label for="fecha">Fecha</label>
+            <input type="date" id="fecha" name="fecha" class="form-control" required>
+          </div>
+
+          <div class="filter-group">
+            <label for="hora">Hora (opcional)</label>
+            <input type="time" id="hora" name="hora" class="form-control">
+          </div>
+
+          <div class="filter-group">
+            <label for="nivel">Nivel</label>
+            <select id="nivel" name="nivel" class="form-control">
+              <option value="AMBOS">Preescolar y Primaria</option>
+              <option value="PREESCOLAR">Solo Preescolar</option>
+              <option value="PRIMARIA">Solo Primaria</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="grados">Grados (opcional)</label>
+          <input type="text" id="grados" name="grados" class="form-control" placeholder="Ej: 1,2,3 o deja vacío para todos">
+          <small class="text-muted">Separa los grados con comas (1,2,3)</small>
+        </div>
+
+        <div class="form-group">
+          <label for="creado_por">Registrado por (opcional)</label>
+          <input type="text" id="creado_por" name="creado_por" class="form-control" placeholder="Nombre del responsable">
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+          💾 Guardar Actividad
+        </button>
+        
+        <button type="reset" class="btn btn-secondary ml-2">
+          🔄 Limpiar Formulario
+        </button>
+      </form>
+
+      <div id="mensaje" class="message mt-4"></div>
+    </div>
+  </main>
+
+  <script>
+    const API_URL = "http://54.224.132.128:8000/actividades";
+    const API_TOKEN = "token_super_secreto_para_n8n";
+
+    const form = document.getElementById('formActividad');
+    const msg = document.getElementById('mensaje');
+
+    // Establecer fecha actual por defecto
+    window.addEventListener('load', () => {
+      const hoy = new Date();
+      const yyyy = hoy.getFullYear();
+      const mm = String(hoy.getMonth() + 1).padStart(2, "0");
+      const dd = String(hoy.getDate()).padStart(2, "0");
+      document.getElementById('fecha').value = `${yyyy}-${mm}-${dd}`;
+    });
+
+    function mostrarMensaje(texto, tipo = 'info') {
+      msg.textContent = texto;
+      msg.className = `message ${tipo}`;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      mostrarMensaje("Enviando actividad...", 'info');
+
+      const formData = new FormData(form);
+      const payload = {
+        titulo: formData.get('titulo'),
+        descripcion: formData.get('descripcion'),
+        fecha: formData.get('fecha'),
+        hora: formData.get('hora') || null,
+        nivel: formData.get('nivel'),
+        grados: formData.get('grados') || null,
+        creado_por: formData.get('creado_por') || null,
+      };
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${API_TOKEN}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.detail || `Error ${res.status} al registrar actividad`);
+        }
+
+        const data = await res.json();
+        mostrarMensaje(`✅ Actividad registrada exitosamente: "${data.titulo}" para el ${data.fecha}`, 'success');
+        
+        // Limpiar solo algunos campos
+        form.reset();
+        document.getElementById('fecha').value = new Date().toISOString().split('T')[0];
+        
+      } catch (err) {
+        console.error(err);
+        mostrarMensaje(`❌ ${err.message}`, 'error');
+      }
+    });
+  </script>
+</body>
+</html>

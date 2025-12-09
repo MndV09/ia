@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Citas con Dirección - Colegio Jaime Sabines</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="imagenes/Escudo.png" type="image/x-icon">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header Principal -->
+  <header class="main-header">
+    <div class="header-container">
+      <div class="logo-section">
+        <div class="logo-container">
+          <img src="imagenes/Escudo.png" alt="Escudo Colegio" class="escudo">
+          <img src="imagenes/Logo.png" alt="Logo Colegio" class="escudo">
+        </div>
+        <div class="logo-text">
+          <h1>Colegio Jaime Sabines</h1>
+          <p>Panel de Administración</p>
+        </div>
+      </div>
+      
+      <nav class="main-nav">
+        <ul>
+          <li><a href="citas.html" class="active">📞 Citas con Dirección</a></li>
+          <li><a href="index.html">📝 Registrar Actividades</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div class="card">
+      <div class="card-header">
+        <h2>📞 Citas con Dirección</h2>
+        <p>Panel para Dirección / Administración. Consulta las citas solicitadas por los padres.</p>
+      </div>
+
+      <!-- Filtros -->
+      <div class="filters">
+        <div class="filter-group">
+          <label for="desde">Desde</label>
+          <input type="date" id="desde" class="form-control">
+        </div>
+
+        <div class="filter-group">
+          <label for="hasta">Hasta</label>
+          <input type="date" id="hasta" class="form-control">
+        </div>
+
+        <div class="filter-group">
+          <label for="estado">Estado</label>
+          <select id="estado" class="form-control">
+            <option value="">Todas las citas</option>
+            <option value="PENDIENTE">Pendientes</option>
+            <option value="CONFIRMADA">Confirmadas</option>
+            <option value="CANCELADA">Canceladas</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary" id="btnBuscar">
+          🔍 Buscar Citas
+        </button>
+      </div>
+
+      <!-- Mensaje de estado -->
+      <div id="mensaje" class="message"></div>
+
+      <!-- Tabla de citas -->
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Padre / Alumno</th>
+              <th>Fecha y hora</th>
+              <th>Motivo</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyCitas">
+            <!-- Filas dinámicas -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="status-bar">
+        <span id="resumen">Total de citas: 0</span>
+        <span class="text-small">Actualizado: <span id="ultimaActualizacion">—</span></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+const API_BASE = "http://54.224.132.128:8000";
+  const API_TOKEN = "token_super_secreto_para_n8n";
+
+  function formatearFechaHora(isoString) {
+    if (!isoString) return "";
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString;
+    
+    return d.toLocaleString("es-MX", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+  }
+
+  function badgeEstado(estado) {
+    const badges = {
+      "PENDIENTE": '<span class="badge badge-pendiente">Pendiente</span>',
+      "CONFIRMADA": '<span class="badge badge-confirmada">Confirmada</span>',
+      "CANCELADA": '<span class="badge badge-cancelada">Cancelada</span>',
+    };
+    return badges[estado] || (estado || "");
+  }
+
+  function mostrarMensaje(texto, tipo = 'info') {
+    const mensaje = document.getElementById("mensaje");
+    mensaje.textContent = texto;
+    mensaje.className = `message ${tipo}`;
+  }
+
+async function cargarCitas() {
+  const estado = document.getElementById('estado')?.value || '';
+  const desde  = document.getElementById('desde')?.value || '';
+  const hasta  = document.getElementById('hasta')?.value || '';
+
+  const params = new URLSearchParams();
+  if (estado) params.append('estado', estado);
+  if (desde)  params.append('desde', desde);
+  if (hasta)  params.append('hasta', hasta);
+
+  const url = `${API_BASE}/citas${params.toString() ? '?' + params.toString() : ''}`;
+
+  console.log('URL que se llama:', url);
+
+  try {
+    const resp = await fetch(url, {
+      headers: {
+        'Authorization': `Bearer ${API_TOKEN}`,
+        'Accept': 'application/json',
+      },
+    });
+
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      console.error('Error al cargar citas', resp.status, data);
+      mostrarMensaje(`Error ${resp.status}: ${JSON.stringify(data)}`, 'error');
+      return;
+    }
+
+    const tbody = document.getElementById('tbodyCitas');
+    tbody.innerHTML = '';
+
+    if (!data.citas || data.citas.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="5" style="text-align:center;">No hay citas para los filtros seleccionados.</td>`;
+      tbody.appendChild(tr);
+      mostrarMensaje('No se encontraron citas para los filtros seleccionados.', 'info');
+      document.getElementById('resumen').textContent = 'Total de citas: 0';
+      return;
+    }
+
+    for (const c of data.citas) {
+      const tr = document.createElement('tr');
+
+      const padreAlumno = `
+        <strong>${c.padre_nombre || ''}</strong><br>
+        <span class="text-small">${c.alumno_nombre || ''}</span>
+      `;
+
+      tr.innerHTML = `
+        <td>${c.id}</td>
+        <td>${padreAlumno}</td>
+        <td>${formatearFechaHora(c.fecha_hora)}</td>
+        <td>${c.motivo || ''}</td>
+        <td>${badgeEstado(c.estado)}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    document.getElementById('resumen').textContent =
+      `Total de citas: ${data.citas.length}`;
+    document.getElementById('ultimaActualizacion').textContent =
+      new Date().toLocaleString('es-MX');
+
+    mostrarMensaje('Citas cargadas correctamente.', 'success');
+
+  } catch (err) {
+    console.error('Error de red o JS en cargarCitas:', err);
+    mostrarMensaje(`Error al conectar con la API: ${err}`, 'error');
+  }
+}
+
+
+
+  // Event Listeners
+  document.getElementById("btnBuscar").addEventListener("click", cargarCitas);
+
+  // Cargar al iniciar
+  window.addEventListener("load", () => {
+    const hoy = new Date();
+    const yyyy = hoy.getFullYear();
+    const mm = String(hoy.getMonth() + 1).padStart(2, "0");
+    const dd = String(hoy.getDate()).padStart(2, "0");
+    document.getElementById("desde").value = `${yyyy}-${mm}-${dd}`;
+    cargarCitas();
+  });
+  </script>
+</body>
+</html>
